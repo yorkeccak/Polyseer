@@ -127,7 +127,6 @@ export function ResearchView({ id }: { id: string }) {
       document.removeEventListener("visibilitychange", resume);
     };
     // Re-run when the user signs in so the first poll can succeed with a token.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [id, user?.id]);
 
   const copyLink = useCallback(async () => {

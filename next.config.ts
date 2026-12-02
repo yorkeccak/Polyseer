@@ -1,3 +1,4 @@
+import path from 'node:path';
 import type { NextConfig } from 'next';
 
 const nextConfig: NextConfig = {
@@ -13,11 +14,14 @@ const nextConfig: NextConfig = {
       },
     ],
   },
-  // Turbopack filesystem caching is enabled by default in Next.js 16.1+
-  // This provides 5-14× faster cold starts
+  turbopack: {
+    // Pin the project root so a lockfile in a parent directory is never picked up.
+    root: path.resolve(__dirname),
+  },
   experimental: {
-    // Enable if you want to customize turbopack caching (default: true)
-    // turbopackFileSystemCache: true,
+    // A build cache restored into a fresh checkout can serve stale compiled CSS,
+    // so production builds always compile from scratch. The dev cache stays on.
+    turbopackFileSystemCacheForBuild: false,
   },
 };
 
