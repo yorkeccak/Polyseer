@@ -30,7 +30,7 @@ export function assertTaskId(id: string): void {
 export interface CreateForecastInput {
   marketUrl: string;
   effort: ResearchEffort;
-  notification?: ResearchNotification;
+  notification?: ResearchNotification | Promise<ResearchNotification | undefined>;
 }
 
 export interface CreatedForecast {
@@ -67,6 +67,7 @@ export async function createForecastTask(
     );
   }
 
+  const notification = await input.notification;
   const request = buildForecastRequest(parsed.url, parsed.platform, payload);
   const body: Record<string, unknown> = {
     query: request.query,
@@ -80,10 +81,10 @@ export async function createForecastTask(
       market_url: parsed.url,
       effort: input.effort,
     },
-    ...(input.notification ? { alert_email: input.notification } : {}),
+    ...(notification ? { alert_email: notification } : {}),
   };
 
-  let notified = Boolean(input.notification);
+  let notified = Boolean(notification);
   let result: Record<string, unknown>;
   try {
     result = await valyuCall<Record<string, unknown>>("/v1/deepresearch/tasks", "POST", body, options);

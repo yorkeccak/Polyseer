@@ -40,12 +40,14 @@ export async function POST(request: Request) {
       throw new RequestError(400, "Choose a valid research effort.", "INVALID_INPUT");
     }
 
+    // Look up the alert email while the market data loads; it never rejects.
+    const origin = appOrigin(request);
     const email = isSelfHostedMode()
       ? process.env.DEEPRESEARCH_ALERT_EMAIL
       : accessToken
-        ? await fetchValyuUserEmail(accessToken)
+        ? fetchValyuUserEmail(accessToken)
         : undefined;
-    const notification = buildResearchNotification(email, appOrigin(request));
+    const notification = Promise.resolve(email).then((address) => buildResearchNotification(address, origin));
 
     const created = await createForecastTask({ marketUrl, effort, notification }, { accessToken });
     return json({ research: created }, 201);
