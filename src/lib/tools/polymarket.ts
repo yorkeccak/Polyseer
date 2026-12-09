@@ -1,5 +1,3 @@
-import { z } from "zod";
-
 // Polymarket API bases
 const GAMMA_BASE = "https://gamma-api.polymarket.com" as const;
 const CLOB_BASE = "https://clob.polymarket.com" as const;
@@ -132,11 +130,19 @@ function extractCloseTime(m: AnyObj): string | number | undefined {
 function extractResolutionSource(m: AnyObj): string | undefined {
   return m.resolution_source || m.resolutionSource || m?.rules || m?.resolution_criteria;
 }
+function toFiniteNumber(val: unknown): number | undefined {
+  if (typeof val === "number") return Number.isFinite(val) ? val : undefined;
+  if (typeof val === "string" && val.trim() !== "") {
+    const parsed = Number(val);
+    return Number.isFinite(parsed) ? parsed : undefined;
+  }
+  return undefined;
+}
 function extractVolume(m: AnyObj): number | undefined {
-  return m.volume || m.total_volume || m?.stats?.volume;
+  return toFiniteNumber(m.volume ?? m.total_volume ?? m?.stats?.volume);
 }
 function extractLiquidity(m: AnyObj): number | undefined {
-  return m.liquidity || m?.stats?.liquidity;
+  return toFiniteNumber(m.liquidity ?? m?.stats?.liquidity);
 }
 function extractQuestion(m: AnyObj): string {
   return m.question || m.title || m.name || "";
@@ -230,22 +236,64 @@ async function getOrderBook(token_id: string): Promise<AnyObj> {
   return await http<AnyObj>(url);
 }
 
-async function getTopOfBookSizes(book: AnyObj): Promise<{ top_bid_size: number | null; top_ask_size: number | null; }> {
+function levelPrice(level: unknown): number | null {
+  if (!level || typeof level !== "object") return null;
+  const rec = level as Record<string, unknown>;
+  const raw = Array.isArray(level) ? level[0] : rec.price;
+  const px = toFiniteNumber(raw);
+  return px !== undefined ? px : null;
+}
+
+function levelSize(level: unknown): number | null {
+  if (!level || typeof level !== "object") return null;
+  const rec = level as Record<string, unknown>;
+  const raw = Array.isArray(level) ? level[1] : rec.size;
+  const sz = toFiniteNumber(raw);
+  return sz !== undefined ? sz : null;
+}
+
+async function getTopOfBookSizes(
+  book: AnyObj
+): Promise<{ top_bid_size: number | null; top_ask_size: number | null }> {
   const bids = Array.isArray(book?.bids) ? book.bids : [];
   const asks = Array.isArray(book?.asks) ? book.asks : [];
-  const topBid = bids[0];
-  const topAsk = asks[0];
-  const top_bid_size = topBid ? Number(topBid.size || topBid[1] || null) : null;
-  const top_ask_size = topAsk ? Number(topAsk.size || topAsk[1] || null) : null;
-  return { top_bid_size, top_ask_size };
+  let bestBid: unknown = bids[0];
+  let bestBidPx = levelPrice(bestBid);
+  for (let i = 1; i < bids.length; i++) {
+    const px = levelPrice(bids[i]);
+    if (px !== null && (bestBidPx === null || px > bestBidPx)) {
+      bestBid = bids[i];
+      bestBidPx = px;
+    }
+  }
+  let bestAsk: unknown = asks[0];
+  let bestAskPx = levelPrice(bestAsk);
+  for (let i = 1; i < asks.length; i++) {
+    const px = levelPrice(asks[i]);
+    if (px !== null && (bestAskPx === null || px < bestAskPx)) {
+      bestAsk = asks[i];
+      bestAskPx = px;
+    }
+  }
+  return {
+    top_bid_size: bestBid ? levelSize(bestBid) : null,
+    top_ask_size: bestAsk ? levelSize(bestAsk) : null,
+  };
 }
 
 // ---- History ----
-async function getPriceHistory(token_id: string, interval: string = "1d") {
+async function getPriceHistory(
+  token_id: string,
+  interval: string = "1d"
+): Promise<{ t: number; p: number }[]> {
   try {
     const url = `${CLOB_BASE}/prices-history?market=${encodeURIComponent(token_id)}&interval=${encodeURIComponent(interval)}`;
-    const res = await http<{ t: number; p: number }[]>(url);
-    return Array.isArray(res) ? res : [];
+    const res = await http<
+      { t: number; p: number }[] | { history?: { t: number; p: number }[] }
+    >(url);
+    if (Array.isArray(res)) return res;
+    if (res && Array.isArray(res.history)) return res.history;
+    return [];
   } catch {
     return [];
   }
@@ -287,7 +335,13 @@ export async function buildLLMPayloadFromSlug(
       const gammaEvent = await getEventBySlug(slug);
       if (gammaEvent.markets && Array.isArray(gammaEvent.markets) && gammaEvent.markets.length > 0) {
         const allMarkets = gammaEvent.markets;
-        const activeMarkets = allMarkets.filter((m: AnyObj) => m.active);
+        const openActiveMarkets = allMarkets.filter(
+          (m: AnyObj) => m.active !== false && m.closed !== true
+        );
+        const activeMarkets =
+          openActiveMarkets.length > 0
+            ? openActiveMarkets
+            : allMarkets.filter((m: AnyObj) => m.active !== false);
         const isMultiCandidate = activeMarkets.length > 2;
         if (isMultiCandidate) {
           const topCandidates = activeMarkets
