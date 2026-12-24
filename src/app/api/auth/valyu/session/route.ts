@@ -84,6 +84,13 @@ export async function POST(request: NextRequest) {
       );
     }
 
+    if (valyuUser.email_verified !== true) {
+      return NextResponse.json(
+        { error: 'email_not_verified', error_description: 'Please verify your email with Valyu, then sign in again' },
+        { status: 403 }
+      );
+    }
+
     // 2. Create admin Supabase client
     const supabaseAdmin = createClient(SUPABASE_URL, SUPABASE_SERVICE_ROLE_KEY, {
       auth: {
