@@ -7,7 +7,7 @@ export async function proxy(request: NextRequest) {
   })
 
   // In self-hosted mode, Supabase is not configured — pass through without auth
-  if (process.env.NEXT_PUBLIC_APP_MODE !== 'valyu' || !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
+  if (process.env.NEXT_PUBLIC_APP_MODE === 'self-hosted' || !process.env.NEXT_PUBLIC_SUPABASE_URL || !process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY) {
     return supabaseResponse
   }
 

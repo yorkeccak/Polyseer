@@ -30,7 +30,7 @@ export default function Header() {
 
   // User is a Valyu user if they have valyu_sub
   const isValyuUser = !!user?.valyu_sub;
-  const isSelfHosted = process.env.NEXT_PUBLIC_APP_MODE !== 'valyu';
+  const isSelfHosted = process.env.NEXT_PUBLIC_APP_MODE === 'self-hosted';
 
   const tier = isValyuUser ? 'Valyu' : 'Sign in';
 

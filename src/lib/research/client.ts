@@ -9,7 +9,7 @@ import { getValidAccessToken } from "@/lib/valyu-oauth";
 import type { ResearchEffort } from "./effort";
 import type { ResearchSummary, ResearchTask } from "./task";
 
-export const isSelfHostedApp = process.env.NEXT_PUBLIC_APP_MODE !== "valyu";
+export const isSelfHostedApp = process.env.NEXT_PUBLIC_APP_MODE === "self-hosted";
 
 export class ResearchApiError extends Error {
   constructor(

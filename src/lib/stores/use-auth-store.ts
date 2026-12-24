@@ -366,7 +366,7 @@ export const useAuthStore = create<AuthStore>()(
         set({ initialized: true })
 
         // In self-hosted mode, skip Supabase auth entirely
-        if (process.env.NEXT_PUBLIC_APP_MODE !== 'valyu') {
+        if (process.env.NEXT_PUBLIC_APP_MODE === 'self-hosted') {
           set({ loading: false, user: null })
           return
         }
