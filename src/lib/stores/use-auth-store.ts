@@ -1,6 +1,5 @@
 import { create } from 'zustand'
 import { persist, createJSONStorage } from 'zustand/middleware'
-import { createClient } from '@/utils/supabase/client'
 import type { User, AuthChangeEvent, Session } from '@supabase/supabase-js'
 import {
   buildAuthorizationUrl,
@@ -11,6 +10,12 @@ import {
   getValidAccessToken,
   signOutValyu,
 } from '@/lib/valyu-oauth'
+
+/** Load the auth client on demand so it stays out of the first load. */
+async function createClient() {
+  const client = await import('@/utils/supabase/client')
+  return client.createClient()
+}
 
 interface AuthUser extends User {
   valyu_sub?: string
@@ -200,7 +205,7 @@ export const useAuthStore = create<AuthStore>()(
 
           // Complete session with magic link token
           if (sessionData.token_hash) {
-            const supabase = createClient()
+            const supabase = await createClient()
 
             // Verify the OTP token to establish local session
             const { data, error } = await supabase.auth.verifyOtp({
@@ -277,9 +282,8 @@ export const useAuthStore = create<AuthStore>()(
           })
         }
 
-        const supabase = createClient()
-
         try {
+          const supabase = await createClient()
           console.log('[Auth Store] Calling supabase.auth.signOut()')
 
           // Clear Valyu tokens
@@ -328,7 +332,7 @@ export const useAuthStore = create<AuthStore>()(
       },
 
       refreshUser: async () => {
-        const supabase = createClient()
+        const supabase = await createClient()
 
         // Get fresh session first
         const {
@@ -369,8 +373,6 @@ export const useAuthStore = create<AuthStore>()(
 
         console.log('[Initialize] Starting auth initialization')
 
-        const supabase = createClient()
-
         // Load Valyu tokens from storage
         const valyuTokens = loadValyuTokens()
         if (valyuTokens && !isTokenExpired(valyuTokens)) {
@@ -392,72 +394,81 @@ export const useAuthStore = create<AuthStore>()(
           }
         }, 3000)
 
-        // Listen for auth changes
-        const {
-          data: { subscription },
-        } = supabase.auth.onAuthStateChange(async (event: AuthChangeEvent, session: Session | null) => {
-          console.log('[Auth State Change]', event, session?.user?.email)
+        const watchSession = async () => {
+          const supabase = await createClient()
 
-          // Clear timeout since we got an auth update
-          if (timeoutId) clearTimeout(timeoutId)
+          // Listen for auth changes
+          const {
+            data: { subscription },
+          } = supabase.auth.onAuthStateChange(async (event: AuthChangeEvent, session: Session | null) => {
+            console.log('[Auth State Change]', event, session?.user?.email)
 
-          // Always set the user state based on session
-          set({
-            user: session?.user ? ({ ...session.user } as AuthUser) : null,
-            loading: false,
-          })
+            // Clear timeout since we got an auth update
+            if (timeoutId) clearTimeout(timeoutId)
 
-          // Handle sign out event
-          if (event === 'SIGNED_OUT') {
-            console.log('[Auth Store] User signed out, clearing all data')
-            // Clear Valyu tokens
-            signOutValyu()
+            // Always set the user state based on session
             set({
-              valyuAccessToken: null,
-              valyuRefreshToken: null,
-              valyuTokenExpiresAt: null,
-              hasApiKey: false,
-              creditsAvailable: false,
+              user: session?.user ? ({ ...session.user } as AuthUser) : null,
+              loading: false,
             })
-            // Dispatch custom event to notify other parts of the app
-            if (typeof window !== 'undefined') {
-              setTimeout(() => {
-                const signOutEvent = new CustomEvent('auth:signout')
-                window.dispatchEvent(signOutEvent)
-              }, 100)
-            }
-            return // Exit early, no need to process further
-          }
 
-          // For signed in users, refresh their data in the background
-          if (session?.user && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED')) {
-            console.log('[Auth State Change] Refreshing user data in background...')
-            // Don't await this - let it happen in background
-            get()
-              .refreshUser()
-              .catch((err) => {
-                console.error('[Auth State Change] Background refresh failed:', err)
+            // Handle sign out event
+            if (event === 'SIGNED_OUT') {
+              console.log('[Auth Store] User signed out, clearing all data')
+              // Clear Valyu tokens
+              signOutValyu()
+              set({
+                valyuAccessToken: null,
+                valyuRefreshToken: null,
+                valyuTokenExpiresAt: null,
+                hasApiKey: false,
+                creditsAvailable: false,
               })
-          }
-        })
+              // Dispatch custom event to notify other parts of the app
+              if (typeof window !== 'undefined') {
+                setTimeout(() => {
+                  const signOutEvent = new CustomEvent('auth:signout')
+                  window.dispatchEvent(signOutEvent)
+                }, 100)
+              }
+              return // Exit early, no need to process further
+            }
 
-        // Trigger initial check
-        supabase.auth.getSession().then(({ data: { session } }: { data: { session: Session | null } }) => {
-          if (session) {
-            console.log('[Initialize] Found existing session, triggering auth state change')
-            // The onAuthStateChange handler will handle this
-          } else {
-            console.log('[Initialize] No existing session')
-            set({ loading: false })
-          }
-        })
-
-        // Cleanup subscription on unmount
-        if (typeof window !== 'undefined') {
-          window.addEventListener('beforeunload', () => {
-            subscription.unsubscribe()
+            // For signed in users, refresh their data in the background
+            if (session?.user && (event === 'SIGNED_IN' || event === 'TOKEN_REFRESHED')) {
+              console.log('[Auth State Change] Refreshing user data in background...')
+              // Don't await this - let it happen in background
+              get()
+                .refreshUser()
+                .catch((err) => {
+                  console.error('[Auth State Change] Background refresh failed:', err)
+                })
+            }
           })
+
+          // Trigger initial check
+          supabase.auth.getSession().then(({ data: { session } }: { data: { session: Session | null } }) => {
+            if (session) {
+              console.log('[Initialize] Found existing session, triggering auth state change')
+              // The onAuthStateChange handler will handle this
+            } else {
+              console.log('[Initialize] No existing session')
+              set({ loading: false })
+            }
+          })
+
+          // Cleanup subscription on unmount
+          if (typeof window !== 'undefined') {
+            window.addEventListener('beforeunload', () => {
+              subscription.unsubscribe()
+            })
+          }
         }
+
+        watchSession().catch((error) => {
+          console.error('[Initialize] Could not load the auth client:', error)
+          set({ loading: false })
+        })
       },
     }),
     {

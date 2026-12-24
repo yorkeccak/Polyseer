@@ -4,9 +4,11 @@ import { useState, useEffect } from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import HeroSection from "@/components/hero-section";
 import TrendingMarkets from "@/components/trending-markets";
-import HowItWorksModal from "@/components/how-it-works-modal";
+import { lazyDialog } from "@/components/lazy-dialog";
 import LoadingScreen from "@/components/loading-screen";
 import { useAuthStore } from "@/lib/stores/use-auth-store";
+
+const HowItWorksModal = lazyDialog(() => import("@/components/how-it-works-modal"));
 
 export default function Home() {
   const [isLoading, setIsLoading] = useState(true);
