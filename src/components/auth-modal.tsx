@@ -7,6 +7,6 @@ const LazyAuthModal = lazyDialog<AuthModalProps>(() => import('@/components/auth
 
 /** Valyu sign-in dialog. Renders nothing in self-hosted mode (the default). */
 export function AuthModal(props: AuthModalProps) {
-  if (process.env.NEXT_PUBLIC_APP_MODE !== 'valyu') return null
+  if (process.env.NEXT_PUBLIC_APP_MODE === 'self-hosted') return null
   return <LazyAuthModal {...props} />
 }

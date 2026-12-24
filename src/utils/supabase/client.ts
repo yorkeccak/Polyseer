@@ -15,7 +15,7 @@ const mockClient = {
 } as any
 
 export function createClient() {
-  if (process.env.NEXT_PUBLIC_APP_MODE !== 'valyu') {
+  if (process.env.NEXT_PUBLIC_APP_MODE === 'self-hosted') {
     return mockClient
   }
 
