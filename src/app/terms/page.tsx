@@ -1,6 +1,3 @@
-"use client";
-
-import { motion } from "framer-motion";
 import Link from "next/link";
 
 export default function TermsOfService() {
@@ -10,12 +7,7 @@ export default function TermsOfService() {
   return (
     <div className="min-h-screen bg-white dark:bg-neutral-950 pt-24 pb-16">
       <div className="container max-w-4xl mx-auto px-4 md:px-6">
-        <motion.div
-          initial={{ opacity: 0, y: 20 }}
-          animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.6 }}
-          className="space-y-8"
-        >
+        <div className="space-y-8 animate-in slide-in-from-bottom-5 fade-in duration-[600ms]">
           {/* Header */}
           <div className="text-center space-y-4">
             <h1 className="text-4xl md:text-5xl font-bold text-neutral-900 dark:text-neutral-100">
@@ -1186,7 +1178,7 @@ export default function TermsOfService() {
               ← Back to Polyseer
             </Link>
           </div>
-        </motion.div>
+        </div>
       </div>
     </div>
   );
