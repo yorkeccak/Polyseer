@@ -61,57 +61,6 @@ export async function getUserById(userId: string) {
   return { data, error };
 }
 
-export async function upsertUser(userData: {
-  id: string;
-  email: string;
-  full_name?: string;
-  avatar_url?: string;
-  valyu_sub?: string;
-  valyu_user_type?: string;
-  valyu_organisation_id?: string;
-  valyu_organisation_name?: string;
-}) {
-  if (isSelfHostedMode()) {
-    const db = getLocalDb();
-    const existing = await db.query.users.findFirst({
-      where: eq(schema.users.id, userData.id),
-    });
-
-    if (existing) {
-      await db
-        .update(schema.users)
-        .set({
-          email: userData.email,
-          fullName: userData.full_name,
-          avatarUrl: userData.avatar_url,
-          valyuSub: userData.valyu_sub,
-          valyuUserType: userData.valyu_user_type,
-          valyuOrganisationId: userData.valyu_organisation_id,
-          valyuOrganisationName: userData.valyu_organisation_name,
-          updatedAt: new Date(),
-        })
-        .where(eq(schema.users.id, userData.id));
-    } else {
-      await db.insert(schema.users).values({
-        id: userData.id,
-        email: userData.email,
-        fullName: userData.full_name,
-        avatarUrl: userData.avatar_url,
-        valyuSub: userData.valyu_sub,
-        valyuUserType: userData.valyu_user_type,
-        valyuOrganisationId: userData.valyu_organisation_id,
-        valyuOrganisationName: userData.valyu_organisation_name,
-      });
-    }
-
-    return { error: null };
-  }
-
-  const supabase = await createSupabaseClient();
-  const { error } = await supabase.from("users").upsert(userData);
-  return { error };
-}
-
 // ============================================================================
 // DEV MODE HELPERS
 // ============================================================================
